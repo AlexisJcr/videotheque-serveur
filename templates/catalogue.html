@@ -2,68 +2,101 @@
 
 {% block content %}
 <div class="row mb-4 align-items-center">
-    <div class="col-md-6">
+    <div class="col-md-5">
         <h2 class="fw-bold mb-0">Catalogue des Médias</h2>
-        <p class="text-secondary mb-0">Consultez la disponibilité en temps réel via l'API REST</p>
+        <p class="text-secondary mb-0">Consultez la disponibilité en temps réel</p>
+        <p class="text-secondary mb-0"><i>Informations et affiches par IMDb</i></p>
     </div>
-    <div class="col-md-6 mt-3 mt-md-0">
+    
+    <!-- Boutons de sélection du nombre de colonnes (4, 5, 6) -->
+    <div class="col-md-3 text-md-center my-2 my-md-0">
+        <div class="btn-group" role="group" aria-label="Affichage grille">
+            <span class="btn btn-sm btn-outline-secondary disabled text-light">Colonnes :</span>
+            <button type="button" class="btn btn-sm btn-outline-primary active" id="btn-col-4" onclick="changerGrille(4)">4</button>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="btn-col-5" onclick="changerGrille(5)">5</button>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="btn-col-6" onclick="changerGrille(6)">6</button>
+        </div>
+    </div>
+
+    <!-- Barre de recherche et filtres -->
+    <div class="col-md-4">
         <form method="GET" action="{{ url_for('index') }}" class="d-flex gap-2">
-            <input type="text" name="q" class="form-control" placeholder="Rechercher un titre, réalisateur..." value="{{ search_query }}">
-            <select name="format" class="form-select w-auto">
+            <input type="text" name="q" class="form-control form-control-sm" placeholder="Rechercher un titre..." value="{{ search_query }}">
+            <select name="format" class="form-select form-select-sm w-auto">
                 <option value="">Tous les formats</option>
-                <option value="numerique" {% if format_filter == 'numerique' %}selected{% endif %}>Streaming (Numérique)</option>
+                <option value="numerique" {% if format_filter == 'numerique' %}selected{% endif %}>Streaming</option>
                 <option value="Blu-ray" {% if format_filter == 'Blu-ray' %}selected{% endif %}>Blu-ray</option>
                 <option value="DVD" {% if format_filter == 'DVD' %}selected{% endif %}>DVD</option>
             </select>
-            <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i></button>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-search"></i></button>
         </form>
     </div>
 </div>
 
-<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+<!-- Grille par défaut : 4 colonnes en desktop (row-cols-xl-4) -->
+<div id="grille-catalogue" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-4 g-3">
     {% for film in films %}
         {% set physiques = film.get('supports', {}).get('physiques', []) %}
         {% set nb_dispo = physiques | selectattr('etat', 'equalto', 'DISPONIBLE') | list | length %}
         {% set is_num = film.get('supports', {}).get('numerique', {}).get('disponible', false) %}
 
         <div class="col">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body d-flex flex-column">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="badge bg-secondary">{{ film.get('genre', 'Cinéma') }}</span>
-                        <span class="text-muted small">{{ film.get('annee', 'N/A') }}</span>
+            <div class="card h-100 shadow-sm border-secondary bg-dark text-light overflow-hidden">
+                <!-- Affiche avec ratio 2:3 standard et cadrage focalisé sur le haut -->
+                {% if film.get('affiche') %}
+                    <img src="{{ film.get('affiche') }}" 
+                         class="card-img-top w-100" 
+                         alt="Affiche {{ film.get('titre') }}" 
+                         style="aspect-ratio: 2 / 3; object-fit: cover; object-position: top center;">
+                {% else %}
+                    <div class="d-flex align-items-center justify-content-center bg-secondary bg-opacity-25" style="aspect-ratio: 2 / 3;">
+                        <i class="bi bi-film fs-1 text-secondary"></i>
+                    </div>
+                {% endif %}
+
+                <div class="card-body d-flex flex-column p-3">
+                    <div class="d-flex justify-content-between align-items-start mb-1">
+                        <span class="badge bg-secondary" style="font-size: 0.7rem;">{{ film.get('genre', 'Cinéma') }}</span>
+                        <span class="text-secondary small">{{ film.get('annee', 'N/A') }}</span>
                     </div>
                     
-                    <h4 class="card-title fw-bold text-white">{{ film.get('titre') }}</h4>
-                    <p class="text-secondary small mb-2">
-                        <i class="bi bi-camera-reels me-1"></i>Réalisé par {{ film.get('realisateur', 'Non renseigné') }}
-                    </p>
-                    <p class="card-text text-light opacity-75 small flex-grow-1">
-                        {{ film.get('synopsis', 'Aucun synopsis disponible pour ce titre.') }}
+                    <h5 class="card-title fw-bold text-white mb-1 fs-6 text-truncate" title="{{ film.get('titre') }}">{{ film.get('titre') }}</h5>
+                    <p class="text-secondary small mb-1 text-truncate" style="font-size: 0.8rem;">
+                        <i class="bi bi-camera-reels me-1"></i>{{ film.get('realisateur', 'Non renseigné') }}
                     </p>
 
-                    <hr class="border-secondary my-3">
+                    {% if film.get('acteurs') %}
+                    <p class="text-muted small mb-2 text-truncate" style="font-size: 0.75rem;">
+                        <i class="bi bi-people me-1"></i>{{ film.get('acteurs') }}
+                    </p>
+                    {% endif %}
 
-                    <div class="d-flex flex-wrap gap-2 mb-3">
+                    <p class="card-text text-light opacity-75 small flex-grow-1 mb-2" style="font-size: 0.8rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                        {{ film.get('synopsis', 'Aucun synopsis disponible.') }}
+                    </p>
+
+                    <hr class="border-secondary my-2">
+
+                    <div class="d-flex flex-wrap gap-1 mb-2">
                         {% if is_num %}
-                            <span class="badge bg-info bg-opacity-25 text-info border border-info">
-                                <i class="bi bi-cloud-play me-1"></i>Streaming Dispo
+                            <span class="badge bg-info bg-opacity-25 text-info border border-info" style="font-size: 0.7rem;">
+                                Streaming
                             </span>
                         {% endif %}
 
                         {% if nb_dispo > 0 %}
-                            <span class="badge bg-success bg-opacity-25 text-success border border-success">
-                                <i class="bi bi-disc me-1"></i>{{ nb_dispo }}/{{ physiques|length }} Physique(s) dispo
+                            <span class="badge bg-success bg-opacity-25 text-success border border-success" style="font-size: 0.7rem;">
+                                {{ nb_dispo }}/{{ physiques|length }} Phys.
                             </span>
                         {% else %}
-                            <span class="badge bg-danger bg-opacity-25 text-danger border border-danger">
-                                <i class="bi bi-x-circle me-1"></i>Rupture physique (0/{{ physiques|length }})
+                            <span class="badge bg-danger bg-opacity-25 text-danger border border-danger" style="font-size: 0.7rem;">
+                                0/{{ physiques|length }} Phys.
                             </span>
                         {% endif %}
                     </div>
 
-                    <a href="{{ url_for('detail_film', film_id=film.get('id')) }}" class="btn btn-outline-primary w-100">
-                        Consulter les supports & Emprunter
+                    <a href="{{ url_for('detail_film', film_id=film.get('id')) }}" class="btn btn-outline-primary btn-sm w-100 mt-auto">
+                        Supports & Emprunt
                     </a>
                 </div>
             </div>
@@ -72,9 +105,37 @@
         <div class="col-12">
             <div class="alert alert-secondary text-center py-5">
                 <i class="bi bi-inbox fs-1 d-block mb-2"></i>
-                Aucun film trouvé dans la base JSON.
+                Aucun film trouvé dans la base.
             </div>
         </div>
     {% endfor %}
 </div>
+
+<!-- Script pour basculer entre 4, 5 et 6 colonnes -->
+<script>
+    function changerGrille(nbColonnes) {
+        const grille = document.getElementById('grille-catalogue');
+        
+        // Retrait des anciennes classes de colonnes desktop
+        grille.classList.remove('row-cols-xl-4', 'row-cols-xl-5', 'row-cols-xl-6');
+        
+        // Retrait de la classe active sur tous les boutons
+        document.querySelectorAll('[id^="btn-col-"]').forEach(btn => btn.classList.remove('active'));
+
+        // Application de la classe sélectionnée
+        grille.classList.add(`row-cols-xl-${nbColonnes}`);
+        document.getElementById(`btn-col-${nbColonnes}`).classList.add('active');
+        
+        // Sauvegarde de la préférence dans le navigateur
+        localStorage.setItem('videotech_cols', nbColonnes);
+    }
+
+    // Récupération du choix précédent s'il existe
+    document.addEventListener('DOMContentLoaded', () => {
+        const savedCols = localStorage.getItem('videotech_cols');
+        if (savedCols && ['4', '5', '6'].includes(savedCols)) {
+            changerGrille(parseInt(savedCols));
+        }
+    });
+</script>
 {% endblock %}

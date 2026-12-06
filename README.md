@@ -1,54 +1,101 @@
 # Tiers de présentation
-```mermaid
-flowchart LR
-    %% Définition des acteurs
-    Membre((👤 Membre))
-    Admin((🛠️ Administrateur))
 
-    %% Frontière du système Vidéothèque
-    subgraph Systeme ["Système de Gestion de la Vidéothèque"]
-        direction TB
-        UC1([S'authentifier / Se connecter])
-        UC2([Consulter le catalogue et rechercher])
-        UC3([Emprunter un support physique<br><i>*Vérification quota et stock*</i>])
-        UC4([Restituer un support physique])
-        UC5([Visionner un média numérique])
-        
-        UC6([Ajouter, modifier ou supprimer un film])
-        UC7([Gérer l'état des supports physiques<br><i>ex: marquer comme perdu</i>])
+## 1. Cas d'utilisation & Acteurs
+
+```mermaid
+%%{init: {
+  'theme': 'dark',
+  'themeVariables': {
+    'primaryColor': '#21252b',
+    'primaryTextColor': '#ffffff',
+    'primaryBorderColor': '#61afef',
+    'lineColor': '#61afef',
+    'secondaryColor': '#282c34',
+    'tertiaryColor': '#1e2227',
+    'edgeLabelBackground': '#1e2227',
+    'nodeTextColor': '#ffffff',
+    'subGraphTitleColor': '#98c379',
+    'clusterBkg': '#181b20',
+    'clusterBorder': '#98c379'
+  }
+}}%%
+flowchart LR
+    %% Acteurs (alignés sur la colonne de gauche)
+    Visiteur["👤 Visiteur<br/>(Non authentifié)"]
+    Membre["👤 Membre<br/>(Authentifié · Hérite de Visiteur)"]
+    Admin["👤 Administrateur<br/>(Hérite de Membre)"]
+
+    %% Frontière du système
+    subgraph Système ["VidéoTech - Architecture 3 Tiers"]
+        UC1(["Consulter le catalogue et fiches"])
+        UC2(["Visionner en streaming (RG3)"])
+        UC4(["Emprunter un support (RG4, RG5)"])
+        UC5(["Restituer un support"])
+        UC6(["Gérer les films (CRUD)"])
+        UC7(["Gérer les exemplaires (CRUD)"])
+        UC8(["Consulter les logs d'audit"])
+        UC3(["S'authentifier (Jeton)"])
     end
 
-    %% Interactions du Membre
-    Membre --- UC1
-    Membre --- UC2
-    Membre --- UC3
-    Membre --- UC4
-    Membre --- UC5
+    %% Relations Acteurs -> Cas d'utilisation
+    Visiteur --> UC1
+    Visiteur --> UC2
 
-    %% Interactions de l'Administrateur
-    Admin --- UC2
-    Admin --- UC6
-    Admin --- UC7
+    Membre --> UC4
+    Membre --> UC5
+
+    Admin --> UC6
+    Admin --> UC7
+    Admin --> UC8
+
+    %% Liens invisibles pour garder Visiteur aligné à gauche
+    UC1 ~~~ UC3
+    UC2 ~~~ UC3
+
+    %% Dépendances à l'authentification
+    UC4 -.->|include| UC3
+    UC5 -.->|include| UC3
+    UC6 -.->|include| UC3
+    UC7 -.->|include| UC3
+    UC8 -.->|include| UC3
+    
+
 ```
+## 2. Architecture Système 3 Tiers
 
 ```mermaid
+%%{init: {
+  'theme': 'dark',
+  'themeVariables': {
+    'primaryColor': '#21252b',
+    'primaryTextColor': '#ffffff',
+    'primaryBorderColor': '#61afef',
+    'lineColor': '#61afef',
+    'secondaryColor': '#282c34',
+    'tertiaryColor': '#1e2227',
+    'edgeLabelBackground': '#1e2227',
+    'nodeTextColor': '#ffffff',
+    'subGraphTitleColor': '#c678dd',
+    'clusterBkg': '#181b20',
+    'clusterBorder': '#c678dd'
+  }
+}}%%
 flowchart TB
     subgraph Client ["Tiers Client"]
-        Nav["Navigateur Web<br>(Membre / Admin)"]
+        Nav["Navigateur Web - Membre ou Admin"]
     end
 
-    subgraph VM ["Hôte : Machine Virtuelle Ubuntu"]
+    subgraph VM ["Hote : Machine Virtuelle Ubuntu"]
         
-        subgraph DockerNet ["Réseau interne Docker"]
-            Web["Conteneur Web<br>(Tiers Présentation - Interface Flask)"]
-            API["Conteneur API<br>(Tiers Données - API REST)<br><i>Gestion des prêts, Auth & Quotas</i>"]
+        subgraph DockerNet ["Reseau interne Docker"]
+            Web["Conteneur Web - Port 5000<br/>Tiers Presentation Flask"]
+            API["Conteneur API - Port 5001<br/>Tiers Donnees REST - Quotas et Auth"]
         end
         
-        Volume[("Volume partagé<br>(videotheque.json)<br><i>Films, Utilisateurs, Emprunts</i>")]
+        Volume[("Volume partage<br/>videotheque.json<br/>Films, Users, Emprunts, Logs")]
     end
 
-    %% Connexions
-    Nav -- "Requêtes HTTP" --> Web
-    Web -- "Requêtes HTTP / JSON<br>+ Jeton" --> API
-    API -- "Lecture / Écriture<br>(Section critique)" --> Volume
+    Nav -->|Requetes HTTP - Port 5000| Web
+    Web -->|Requetes HTTP REST - JSON + Jeton| API
+    API -->|Lecture et Ecriture atomique Lock| Volume
 ```

@@ -2,7 +2,7 @@ from flask import Flask, render_template, request, redirect, url_for, session, f
 import requests
 
 app = Flask(__name__)
-app.secret_key = "super_cle_secrete_videotheque"  # Nécessaire pour les sessions et messages flash
+app.secret_key = "super_cle_secrete_videotheque" 
 
 API_BASE_URL = "http://api:5000/api"
 
@@ -18,7 +18,7 @@ def index():
         flash(f"Erreur de communication avec l'API : {e}", "danger")
         films = []
 
-    # Filtrage côté présentation (ou délégable à l'API)
+    # Filtrage côté présentation
     if search_query:
         films = [f for f in films if search_query in f.get('titre', '').lower() or search_query in f.get('realisateur', '').lower()]
     
@@ -54,7 +54,6 @@ def login():
         session['user_nom'] = nom
         session['jeton'] = jeton
         
-        # Envoi d'un log vers l'API
         try:
             requests.post(f"{API_BASE_URL}/logs", json={
                 "categorie": "AUTH",
@@ -98,7 +97,7 @@ def emprunter():
         return redirect(url_for('login'))
 
     try:
-        # Appel POST vers l'API avec le payload attendu dans le diagramme de séquence
+        # Envoi de la demande d'emprunt
         resp = requests.post(
             f"{API_BASE_URL}/emprunt",
             json={"supportId": support_id, "jeton": jeton},
@@ -110,7 +109,7 @@ def emprunter():
             retour_prevu = data.get('date_retour_prevue', 'J+14')
             flash(f"Emprunt confirmé pour le support {support_id} ! Retour prévu le : {retour_prevu}", "success")
         else:
-            # Affiche le message métier renvoyé par l'API (RG3, RG4, RG5...)
+            # Affiche le message renvoyé par l'API
             erreur_msg = data.get('erreur', 'Erreur lors de l\'emprunt.')
             flash(f"Échec ({resp.status_code}) : {erreur_msg}", "danger")
             
@@ -123,6 +122,12 @@ def emprunter():
 def restituer():
     support_id = request.form.get('supportId')
     film_id = request.form.get('filmId')
+    jeton = session.get('jeton')
+
+    if not jeton:
+        flash("Refusé (401) : Connectez-vous pour restituer un support.", "danger")
+        return redirect(url_for('login'))
+
     try:
         resp = requests.post(f"{API_BASE_URL}/retour", json={"supportId": support_id}, timeout=5)
         if resp.status_code == 200:
@@ -147,6 +152,8 @@ def admin_ajouter():
             "annee": int(request.form.get('annee', 2026)),
             "genre": request.form.get('genre'),
             "synopsis": request.form.get('synopsis'),
+            "acteurs": request.form.get('acteurs'),
+            "affiche": request.form.get('affiche'),
             "supports": {
                 "numerique": {
                     "disponible": request.form.get('num_dispo') == 'on'
@@ -154,6 +161,7 @@ def admin_ajouter():
                 "physiques": []
             }
         }
+
         # Ajout d'un premier exemplaire physique si renseigné
         sup_id = request.form.get('support_id')
         sup_format = request.form.get('support_format')
@@ -211,6 +219,8 @@ def admin_modifier(film_id):
             "annee": int(request.form.get('annee')),
             "genre": request.form.get('genre'),
             "synopsis": request.form.get('synopsis'),
+            "acteurs": request.form.get('acteurs'),
+            "affiche": request.form.get('affiche'),
             "supports": {
                 "numerique": {
                     "disponible": request.form.get('num_dispo') == 'on'
@@ -338,6 +348,70 @@ def admin_logs():
         logs = [l for l in logs if l.get('categorie') == filtre_cat]
 
     return render_template('admin_logs.html', logs=logs, filtre_cat=filtre_cat)
+
+# =====================
+# === Appel de TMDB ===
+# =====================
+
+TMDB_API_KEY = "3fd2be6f0c70a2a598f084ddfb75487c" # Dans une vraie application, ce credential doit être dans un fichier .env
+
+@app.route('/api/tmdb/search')
+def proxy_tmdb_search():
+    query = request.args.get('q', '').strip()
+    if len(query) < 2:
+        return {"results": []}, 200
+
+    try:
+        url_search = f"https://api.themoviedb.org/3/search/movie"
+        params_search = {
+            "api_key": TMDB_API_KEY,
+            "query": query,
+            "language": "fr-FR"
+        }
+        res_search = requests.get(url_search, params=params_search, timeout=4)
+        if res_search.status_code != 200:
+            return {"results": []}, 200
+
+        data = res_search.json().get('results', [])[:5]
+        films_enrichis = []
+
+        for m in data:
+            movie_id = m.get('id')
+            url_credits = f"https://api.themoviedb.org/3/movie/{movie_id}/credits"
+            params_credits = {"api_key": TMDB_API_KEY, "language": "fr-FR"}
+            
+            res_cred = requests.get(url_credits, params=params_credits, timeout=3)
+            realisateur = ""
+            acteurs = ""
+
+            if res_cred.status_code == 200:
+                cred_data = res_cred.json()
+
+                director = next((c['name'] for c in cred_data.get('crew', []) if c.get('job') == 'Director'), "")
+                realisateur = director
+
+                acteurs = ", ".join([a['name'] for a in cred_data.get('cast', [])[:3]])
+
+            poster_path = m.get('poster_path')
+            affiche_url = f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else ""
+            thumb_url = f"https://image.tmdb.org/t/p/w92{poster_path}" if poster_path else ""
+
+            films_enrichis.append({
+                "titre": m.get('title'),
+                "annee": m.get('release_date', '')[:4] if m.get('release_date') else "",
+                "synopsis": m.get('overview', ''),
+                "realisateur": realisateur,
+                "acteurs": acteurs,
+                "affiche": affiche_url,
+                "vignette": thumb_url
+            })
+
+        return {"results": films_enrichis}, 200
+
+    except requests.exceptions.RequestException:
+        return {"results": []}, 500
+
+
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)

@@ -2,62 +2,147 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-md-8">
-        <div class="card shadow p-4">
-            <h3 class="fw-bold mb-4"><i class="bi bi-plus-square text-primary me-2"></i>Ajouter un Film au Catalogue</h3>
-            <form method="POST" action="{{ url_for('admin_ajouter') }}">
-                <div class="row g-3">
-                    <div class="col-md-8">
-                        <label class="form-label">Titre du film</label>
-                        <input type="text" name="titre" class="form-control" placeholder="Ex: Interstellar" required>
-                    </div>
-                    <div class="col-md-4">
-                        <label class="form-label">Année</label>
-                        <input type="number" name="annee" class="form-control" value="2014" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Réalisateur</label>
-                        <input type="text" name="realisateur" class="form-control" placeholder="Ex: Christopher Nolan" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Genre</label>
-                        <input type="text" name="genre" class="form-control" placeholder="Ex: Science-Fiction" required>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label">Synopsis</label>
-                        <textarea name="synopsis" class="form-control" rows="3"></textarea>
-                    </div>
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-secondary bg-dark text-light p-4">
+            <h3 class="fw-bold mb-4 text-primary">
+                <i class="bi bi-film me-2"></i>Ajouter un Film au Catalogue
+            </h3>
 
-                    <hr class="border-secondary my-4">
-                    <h5 class="fw-bold mb-2">Configuration initiale des supports</h5>
+            <!-- DEBUT DU FORMULAIRE : tout doit être dedans -->
+            <form method="POST" action="{{ url_for('admin_ajouter') }}" id="form-film">
+                
+                <!-- 1. Titre & Autocomplétion -->
+                <div class="position-relative mb-3">
+                    <label class="form-label small text-secondary fw-bold">Titre du film *</label>
+                    <input type="text" name="titre" id="titre" class="form-control bg-black text-light border-secondary" placeholder="Tapez au moins 3 lettres pour chercher..." autocomplete="off" required>
+                    <!-- Boîte de résultats TMDB -->
+                    <div id="autocomplete-results" class="list-group position-absolute w-100 shadow" style="z-index: 1050; max-height: 250px; overflow-y: auto;"></div>
+                </div>
 
-                    <div class="col-12">
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" name="num_dispo" id="numDispo" checked>
-                            <label class="form-check-label" for="numDispo">Disponible en Streaming Numérique</label>
-                        </div>
+                <!-- 2. Réalisateur & Année -->
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small text-secondary fw-bold">Réalisateur</label>
+                        <input type="text" name="realisateur" id="realisateur" class="form-control bg-black text-light border-secondary" placeholder="Ex: James Cameron">
                     </div>
+                    <div class="col-md-6">
+                        <label class="form-label small text-secondary fw-bold">Année de sortie</label>
+                        <input type="number" name="annee" id="annee" class="form-control bg-black text-light border-secondary" value="2026">
+                    </div>
+                </div>
 
+                <!-- 3. Genre & Acteurs -->
+                <div class="row mb-3">
                     <div class="col-md-6">
-                        <label class="form-label">ID 1er Support Physique (Optionnel)</label>
-                        <input type="text" name="support_id" class="form-control font-monospace" placeholder="Ex: INT-BLU-01">
+                        <label class="form-label small text-secondary fw-bold">Genre</label>
+                        <input type="text" name="genre" id="genre" class="form-control bg-black text-light border-secondary" placeholder="Ex: Science-Fiction, Drame...">
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Format Physique</label>
-                        <select name="support_format" class="form-select">
+                        <label class="form-label small text-secondary fw-bold">Acteurs principaux</label>
+                        <input type="text" name="acteurs" id="acteurs" class="form-control bg-black text-light border-secondary" placeholder="Ex: Sam Worthington, Zoe Saldaña">
+                    </div>
+                </div>
+
+                <!-- 4. URL de l'Affiche -->
+                <div class="mb-3">
+                    <label class="form-label small text-secondary fw-bold">URL de l'affiche (Poster)</label>
+                    <input type="text" name="affiche" id="affiche" class="form-control bg-black text-light border-secondary" placeholder="https://image.tmdb.org/...">
+                </div>
+
+                <!-- 5. Synopsis -->
+                <div class="mb-4">
+                    <label class="form-label small text-secondary fw-bold">Synopsis</label>
+                    <textarea name="synopsis" id="synopsis" class="form-control bg-black text-light border-secondary" rows="3" placeholder="Résumé du film..."></textarea>
+                </div>
+
+                <!-- 6. Supports -->
+                <h5 class="mt-4 mb-3 border-bottom border-secondary pb-2 text-info">
+                    <i class="bi bi-disc me-2"></i>Configuration initiale des supports
+                </h5>
+
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="num_dispo" name="num_dispo" checked>
+                    <label class="form-check-label text-light" for="num_dispo">Disponible en Streaming Numérique (RG3)</label>
+                </div>
+
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label small text-secondary">ID 1er Support Physique (Optionnel)</label>
+                        <input type="text" name="support_id" class="form-control font-monospace bg-black text-light border-secondary" placeholder="Ex: AVA-BLU-01">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small text-secondary">Format Physique</label>
+                        <select name="support_format" class="form-select bg-black text-light border-secondary">
                             <option value="Blu-ray">Blu-ray</option>
                             <option value="DVD">DVD</option>
                         </select>
                     </div>
-
-                    <div class="col-12 mt-4">
-                        <button type="submit" class="btn btn-success w-100 fw-bold">
-                            <i class="bi bi-save me-1"></i>Enregistrer le film
-                        </button>
-                    </div>
                 </div>
+
+                <!-- Bouton de validation (type=submit indispensable) -->
+                <button type="submit" class="btn btn-success btn-lg w-100 fw-bold py-2 shadow">
+                    <i class="bi bi-check-circle me-2"></i>Enregistrer le film
+                </button>
             </form>
+            <!-- FIN DU FORMULAIRE -->
         </div>
     </div>
 </div>
+
+<!-- Script Proxy TMDB -->
+<script>
+    const inputTitre = document.getElementById('titre');
+    const resultBox = document.getElementById('autocomplete-results');
+
+    inputTitre.addEventListener('input', async (e) => {
+        const query = e.target.value.trim();
+        if (query.length < 3) {
+            resultBox.innerHTML = '';
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/tmdb/search?q=${encodeURIComponent(query)}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            
+            resultBox.innerHTML = '';
+            
+            (data.results || []).forEach(movie => {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'list-group-item list-group-item-action list-group-item-dark d-flex align-items-center gap-3 border-secondary';
+                
+                const vignetteHtml = movie.vignette 
+                    ? `<img src="${movie.vignette}" style="width: 40px; height: 55px; object-fit: cover; border-radius: 3px;" alt="">`
+                    : `<div style="width: 40px; height: 55px; background: #222; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #888;">N/A</div>`;
+
+                item.innerHTML = `
+                    ${vignetteHtml}
+                    <div>
+                        <div class="fw-bold text-light">${movie.titre}</div>
+                        <small class="text-secondary">${movie.annee || 'N/A'}</small>
+                    </div>
+                `;
+
+                item.onclick = () => {
+                    inputTitre.value = movie.titre;
+                    document.getElementById('annee').value = movie.annee || 2026;
+                    document.getElementById('realisateur').value = movie.realisateur || '';
+                    document.getElementById('acteurs').value = movie.acteurs || '';
+                    document.getElementById('synopsis').value = movie.synopsis || '';
+                    document.getElementById('affiche').value = movie.affiche || '';
+                    resultBox.innerHTML = '';
+                };
+                resultBox.appendChild(item);
+            });
+        } catch (err) {
+            console.error("Erreur lors de la recherche TMDB :", err);
+        }
+    });
+
+    document.addEventListener('click', (e) => {
+        if (e.target !== inputTitre) resultBox.innerHTML = '';
+    });
+</script>
 {% endblock %}
