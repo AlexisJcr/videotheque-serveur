@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  serveur:
+    build: ./serveur
+    container_name: videotheque-serveur
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./serveur:/app
+    environment:
+      - FLASK_APP=app.py
+      - FLASK_DEBUG=1
+    networks:
+      - videotheque-net
+
+  api:
+    build: ./API
+    container_name: videotheque-api
+    ports:
+      - "5001:5000"
+    volumes:
+      - ./API:/app
+    environment:
+      - FLASK_APP=app.py
+      - FLASK_DEBUG=1
+    networks:
+      - videotheque-net
+
+networks:
+  videotheque-net:
+    driver: bridge
